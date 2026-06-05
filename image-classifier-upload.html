@@ -1,0 +1,72 @@
+<div>Teachable Machine Image Model</div>
+<input type="file" id="image-upload" accept="image/*" onchange="handleUpload(event)">
+<img id="preview" style="max-width:200px; display:none;" />
+
+<div id="label-container"></div>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+<script type="text/javascript">
+    // More API functions here:
+    // https://github.com/googlecreativelab/teachablemachine-community/tree/master/libraries/image
+
+    // the link to your model provided by Teachable Machine export panel
+    const URL = '{{URL}}';
+
+    let model, webcam, labelContainer, maxPredictions;
+
+    // Load the image model and setup the webcam
+    async function init() {
+        const modelURL = URL + "model.json";
+        const metadataURL = URL + "metadata.json";
+
+        // load the model and metadata
+        // Refer to tmImage.loadFromFiles() in the API to support files from a file picker
+        // or files from your local hard drive
+        // Note: the pose library adds "tmImage" object to your window (window.tmImage)
+        model = await tmImage.load(modelURL, metadataURL);
+        maxPredictions = model.getTotalClasses();
+
+        labelContainer = document.getElementById("label-container");
+        for (let i = 0; i < maxPredictions; i++) { // and class labels
+            labelContainer.appendChild(document.createElement("div"));
+        }
+    }
+
+
+    async function handleUpload(event) {
+      if (!model) {
+        alert("Model still loading, please wait...");
+        return;
+      }
+      const file = event.target.files[0];
+      const img = document.getElementById("preview");
+      img.src = window.URL.createObjectURL(file);
+      img.style.display = "block";
+
+      img.onload = async () => {
+        console.log("image loaded", img.width, img.height);
+        console.log("model:", model);
+        const prediction = await model.predict(img);
+        console.log("prediction: ", prediction);
+        document.getElementById("label-container").innerHTML = "";
+        for (let i = 0; i < maxPredictions; i++) {
+            const div = document.createElement("div");
+            div.innerHTML = `${prediction[i].className}: ${(prediction[i].probability * 100).toFixed(1)}%`;
+            document.getElementById("label-container").appendChild(div);
+        }
+      };
+    }
+
+    // run the webcam image through the image model
+    async function predict() {
+        // predict can take in an image, video or canvas html element
+        //const prediction = await model.predict(webcam.canvas);
+        const prediction = await model.predict(img);
+        for (let i = 0; i < maxPredictions; i++) {
+            const classPrediction =
+                prediction[i].className + ": " + prediction[i].probability.toFixed(2);
+            labelContainer.childNodes[i].innerHTML = classPrediction;
+        }
+    }
+    window.onload = init;
+</script>
